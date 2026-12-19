@@ -8,6 +8,7 @@ import { EOS_CONFIG, getCurrentFinancialYear } from '../config/constants';
 import { APPROVED_NUMBERING_REGISTER, formatOfficialId } from '../config/numberingRegister';
 import { generateRequestId, generateSalt, hashPin, verifyPin } from './crypto';
 import { handleHrRequest } from '../portals/hr/hrTestStore';
+import { handleGateRequest } from '../portals/gate/gateTestStore';
 import type {
   ApiRequest,
   ApiResponse,
@@ -659,6 +660,23 @@ export async function handleLocalRequest<T = unknown>(req: ApiRequest): Promise<
       status: 'LOCKED',
       message: `Operation blocked by active emergency lock (${activeLock.target}): ${activeLock.reason}`,
     });
+  }
+
+  // --- PORTAL 01 · GATE ENTRY ACTIONS (audited & lock-protected) ---
+  if (req.action.startsWith('GATE_')) {
+    const gateRes = handleGateRequest<T>(req.action, req.payload, user.loginId);
+    if (req.action !== 'GATE_SNAPSHOT') {
+      appendAudit(db, safeActor, {
+        portal: '01',
+        action: req.action,
+        targetRef: gateRes.reference || String(req.payload.personId || req.payload.id || 'GATE'),
+        severity: gateRes.status === 'DENIED' ? 'HIGH' : 'LOW',
+        outcome: gateRes.ok ? 'SUCCESS' : gateRes.status === 'DENIED' ? 'DENIED' : 'FAILED',
+        summary: gateRes.message,
+      });
+      saveDb(db);
+    }
+    return respond(gateRes);
   }
 
   // --- PORTAL 02 · HR ACTIONS (audited & lock-protected) ---

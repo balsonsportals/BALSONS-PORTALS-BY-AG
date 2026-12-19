@@ -7,6 +7,9 @@ import type { PortalCode } from './types/eos';
 const AdminPortal = lazy(() =>
   import('./portals/admin/AdminPortal').then((m) => ({ default: m.AdminPortal })),
 );
+const GatePortal = lazy(() =>
+  import('./portals/gate/GatePortal').then((m) => ({ default: m.GatePortal })),
+);
 const HrPortal = lazy(() =>
   import('./portals/hr/HrPortal').then((m) => ({ default: m.HrPortal })),
 );
@@ -41,6 +44,7 @@ const AppContent: React.FC = () => {
         onChange={(e) => setActivePortal(e.target.value as PortalCode)}
       >
         <option value="00">00 · Admin</option>
+        <option value="01">01 · Gate</option>
         <option value="02">02 · HR</option>
       </select>
     ) : null;
@@ -54,7 +58,9 @@ const AppContent: React.FC = () => {
         </div>
       }
     >
-      {effectivePortal === '02' ? (
+      {effectivePortal === '01' ? (
+        <GatePortal portalSwitcher={portalSwitcher} />
+      ) : effectivePortal === '02' ? (
         <HrPortal portalSwitcher={portalSwitcher} />
       ) : (
         <AdminPortal portalSwitcher={portalSwitcher} />
