@@ -46,7 +46,7 @@ export const PORTALS: PortalMeta[] = [
     name: 'Gate Entry',
     shortName: 'Gate',
     phase: 4,
-    status: 'PLANNED',
+    status: 'ACTIVE',
     description: 'Mobile English/Hindi/Odia movement control, passes, materials, tools and limited 15-min/50-record offline buffer.',
   },
   {
@@ -55,7 +55,7 @@ export const PORTALS: PortalMeta[] = [
     name: 'Human Resources',
     shortName: 'HR',
     phase: 3,
-    status: 'PLANNED',
+    status: 'ACTIVE',
     description: 'Employees, contractors, daily labour, CR80 duplex QR ID cards, qualifications and exits.',
   },
   {
@@ -64,7 +64,7 @@ export const PORTALS: PortalMeta[] = [
     name: 'Payroll',
     shortName: 'Payroll',
     phase: 9,
-    status: 'PLANNED',
+    status: 'ACTIVE',
     description: 'Monthly salary & daily wages, five distinct ledgers, independent Finance maker-checker approval and A4 slips.',
   },
   {
@@ -73,7 +73,7 @@ export const PORTALS: PortalMeta[] = [
     name: 'Store & Tools',
     shortName: 'Store',
     phase: 5,
-    status: 'PLANNED',
+    status: 'ACTIVE',
     description: '264-tool master (LF/PT/MT/HF/CC/ELE/SF/HT), GRN, issue, return, allocation and calibration.',
   },
   {
@@ -82,7 +82,7 @@ export const PORTALS: PortalMeta[] = [
     name: 'Purchase',
     shortName: 'Purchase',
     phase: 6,
-    status: 'PLANNED',
+    status: 'ACTIVE',
     description: 'Indents, RFQs, quote comparisons, GST/freight, PO approvals and partial delivery tracking.',
   },
   {
@@ -91,7 +91,7 @@ export const PORTALS: PortalMeta[] = [
     name: 'Operations',
     shortName: 'Operations',
     phase: 7,
-    status: 'PLANNED',
+    status: 'ACTIVE',
     description: 'WFL, AFL, Die Shop & Machine Shop (FFG Axle, FFG/MAG, Gantry Operations) under single 12-hour shift.',
   },
   {
@@ -100,7 +100,7 @@ export const PORTALS: PortalMeta[] = [
     name: 'Safety & Compliance',
     shortName: 'Safety',
     phase: 8,
-    status: 'PLANNED',
+    status: 'ACTIVE',
     description: 'JTRWF-issued permit register (evidence only — zero BALSONS permit issuance), inductions, incidents and CAPA.',
   },
 ];

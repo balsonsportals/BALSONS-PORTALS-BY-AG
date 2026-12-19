@@ -3,7 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './components/layout/LoginPage';
 import type { PortalCode } from './types/eos';
 
-// Lazy code-split by portal (UI-Blueprint §11)
+// All 8 Portals lazy code-split by route (UI-Blueprint §11)
 const AdminPortal = lazy(() =>
   import('./portals/admin/AdminPortal').then((m) => ({ default: m.AdminPortal })),
 );
@@ -21,6 +21,12 @@ const StorePortal = lazy(() =>
 );
 const PurchasePortal = lazy(() =>
   import('./portals/purchase/PurchasePortal').then((m) => ({ default: m.PurchasePortal })),
+);
+const OperationsPortal = lazy(() =>
+  import('./portals/operations/OperationsPortal').then((m) => ({ default: m.OperationsPortal })),
+);
+const SafetyPortal = lazy(() =>
+  import('./portals/safety/SafetyPortal').then((m) => ({ default: m.SafetyPortal })),
 );
 
 const AppContent: React.FC = () => {
@@ -58,6 +64,8 @@ const AppContent: React.FC = () => {
         <option value="03">03 · Payroll</option>
         <option value="04">04 · Store</option>
         <option value="05">05 · Purchase</option>
+        <option value="06">06 · Operations</option>
+        <option value="07">07 · Safety</option>
       </select>
     ) : null;
 
@@ -80,6 +88,10 @@ const AppContent: React.FC = () => {
         <StorePortal portalSwitcher={portalSwitcher} />
       ) : effectivePortal === '05' ? (
         <PurchasePortal portalSwitcher={portalSwitcher} />
+      ) : effectivePortal === '06' ? (
+        <OperationsPortal portalSwitcher={portalSwitcher} />
+      ) : effectivePortal === '07' ? (
+        <SafetyPortal portalSwitcher={portalSwitcher} />
       ) : (
         <AdminPortal portalSwitcher={portalSwitcher} />
       )}
