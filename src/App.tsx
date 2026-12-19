@@ -13,8 +13,14 @@ const GatePortal = lazy(() =>
 const HrPortal = lazy(() =>
   import('./portals/hr/HrPortal').then((m) => ({ default: m.HrPortal })),
 );
+const PayrollPortal = lazy(() =>
+  import('./portals/payroll/PayrollPortal').then((m) => ({ default: m.PayrollPortal })),
+);
 const StorePortal = lazy(() =>
   import('./portals/store/StorePortal').then((m) => ({ default: m.StorePortal })),
+);
+const PurchasePortal = lazy(() =>
+  import('./portals/purchase/PurchasePortal').then((m) => ({ default: m.PurchasePortal })),
 );
 
 const AppContent: React.FC = () => {
@@ -49,7 +55,9 @@ const AppContent: React.FC = () => {
         <option value="00">00 · Admin</option>
         <option value="01">01 · Gate</option>
         <option value="02">02 · HR</option>
+        <option value="03">03 · Payroll</option>
         <option value="04">04 · Store</option>
+        <option value="05">05 · Purchase</option>
       </select>
     ) : null;
 
@@ -66,8 +74,12 @@ const AppContent: React.FC = () => {
         <GatePortal portalSwitcher={portalSwitcher} />
       ) : effectivePortal === '02' ? (
         <HrPortal portalSwitcher={portalSwitcher} />
+      ) : effectivePortal === '03' ? (
+        <PayrollPortal portalSwitcher={portalSwitcher} />
       ) : effectivePortal === '04' ? (
         <StorePortal portalSwitcher={portalSwitcher} />
+      ) : effectivePortal === '05' ? (
+        <PurchasePortal portalSwitcher={portalSwitcher} />
       ) : (
         <AdminPortal portalSwitcher={portalSwitcher} />
       )}

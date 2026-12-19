@@ -4,6 +4,7 @@ import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { EOS_CONFIG, formatDateIN, formatDateTimeIN } from '../../config/constants';
+import { BalsonsDocShell } from '../../components/print/BalsonsDocTemplates';
 import { Cr80CardPreview } from './Cr80CardPreview';
 import type { EmployeeRecord, HrDocumentRecord, HrSnapshot } from './types';
 
@@ -108,29 +109,25 @@ export const HrDocumentsAndPrintView: React.FC<{ snapshot: HrSnapshot }> = ({ sn
         })}
       />
 
-      {/* Controlled A4 Summary for Printing */}
-      <div className="panel print-only" style={{ padding: 20, marginTop: 16 }}>
-        <div className="print-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #102D35', paddingBottom: 10, marginBottom: 14 }}>
-          <img src="/assets/balsons-logo.jpg" alt="BALSONS" style={{ height: 38 }} />
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>PORTAL 02 · HR WORKFORCE SUMMARY</div>
-            <div className="text-small text-muted">{EOS_CONFIG.siteName} · FY {snapshot.activeFy}</div>
-          </div>
-        </div>
-        <dl className="kv-list">
-          <dt>Generated</dt><dd>{formatDateTimeIN(new Date())} IST</dd>
-          <dt>Active Employees</dt><dd>{snapshot.employees.filter((e) => e.status === 'ACTIVE').length}</dd>
-          <dt>Contractors (CON)</dt><dd>{snapshot.contractors.length}</dd>
-          <dt>Contract Workers (CW)</dt><dd>{snapshot.contractWorkers.length}</dd>
-          <dt>Onboarding Packets</dt><dd>{snapshot.onboarding.length}</dd>
-          <dt>Transfers (TRF)</dt><dd>{snapshot.transfers.length}</dd>
-          <dt>Clearances (CLR)</dt><dd>{snapshot.clearances.length}</dd>
-          <dt>Registered Documents</dt><dd>{snapshot.documents.length}</dd>
-        </dl>
-        <div className="print-footer">
-          <span>{EOS_CONFIG.brandFull} · {EOS_CONFIG.systemName}</span>
-          <span>Controlled Document · Portal 02 HR</span>
-        </div>
+      {/* Controlled A4 Summary using official BALSONS letterhead */}
+      <div className="print-only" style={{ marginTop: 16 }}>
+        <BalsonsDocShell
+          title="HR WORKFORCE SUMMARY"
+          subtitle={`Portal 02 · ${EOS_CONFIG.siteName} · FY ${snapshot.activeFy}`}
+          stampText={`FY ${snapshot.activeFy}`}
+          footerLeft={`HR-SUM-${snapshot.activeFy}`}
+          footerRight={`Generated ${formatDateTimeIN(new Date())} IST`}
+        >
+          <dl className="kv-list" style={{ marginBottom: 18 }}>
+            <dt>Active Employees (EMP)</dt><dd>{snapshot.employees.filter((e) => e.status === 'ACTIVE').length}</dd>
+            <dt>Contractors (CON)</dt><dd>{snapshot.contractors.length}</dd>
+            <dt>Contract Workers (CW)</dt><dd>{snapshot.contractWorkers.length}</dd>
+            <dt>Onboarding Packets</dt><dd>{snapshot.onboarding.length}</dd>
+            <dt>Transfers (TRF)</dt><dd>{snapshot.transfers.length}</dd>
+            <dt>Clearances (CLR)</dt><dd>{snapshot.clearances.length}</dd>
+            <dt>Registered Documents</dt><dd>{snapshot.documents.length}</dd>
+          </dl>
+        </BalsonsDocShell>
       </div>
     </>
   );

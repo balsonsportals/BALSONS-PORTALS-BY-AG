@@ -15,7 +15,8 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ToastContainer, type ToastItem } from '../../components/ui/Toast';
 import { useAuth } from '../../context/AuthContext';
 import { callApi } from '../../services/apiClient';
-import { EOS_CONFIG, formatDateTimeIN, formatINR } from '../../config/constants';
+import { formatDateTimeIN, formatINR } from '../../config/constants';
+import { MaterialChallanTemplate } from '../../components/print/BalsonsDocTemplates';
 import type { StockItemRecord, StoreSnapshot, StoreTransaction, ToolRecord } from './types';
 
 interface StorePortalProps {
@@ -266,34 +267,23 @@ export const StorePortal: React.FC<StorePortalProps> = ({ portalSwitcher }) => {
         {activePage === 'challan' && (
           <>
             <div className="page-header no-print">
-              <div><h1>Locked Delivery Challan (DC)</h1><p className="page-subtitle">Preserves locked BALSONS layout with document reference, Gate RGP link and controlled footer.</p></div>
+              <div><h1>Locked Material Challan (DC)</h1><p className="page-subtitle">Official locked BALSONS template with 12-row returnable grid, GSTIN details, motto footer &amp; 3-box seal.</p></div>
               <button type="button" className="btn btn-primary" onClick={() => window.print()}><Printer size={15} /> Print Challan (A4)</button>
             </div>
-            <div className="panel" style={{ padding: 24 }}>
-              <div className="print-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '2px solid #102D35', paddingBottom: 12, marginBottom: 16 }}>
-                <img src="/assets/balsons-logo.jpg" alt="BALSONS" style={{ height: 40 }} />
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontWeight: 700, fontSize: 15 }}>DELIVERY CHALLAN (LOCKED LAYOUT)</div>
-                  <div className="text-small text-muted mono">BHLS-JUP-DC-{snapshot.activeFy}-0001 · {EOS_CONFIG.siteName}</div>
-                </div>
-              </div>
-              <dl className="kv-list" style={{ marginBottom: 16 }}>
-                <dt>Consignee</dt><dd>Precision Calibration Vendor</dd>
-                <dt>Linked Gate Pass</dt><dd className="mono">BHLS-JUP-RGP-{snapshot.activeFy}-0001</dd>
-                <dt>Date</dt><dd>{formatDateTimeIN(new Date())} IST</dd>
-                <dt>Separation Rule</dt><dd>Store Manager receipt authority kept distinct from Purchase Order approval.</dd>
-              </dl>
-              <table className="data-table">
-                <thead><tr><th>Sl</th><th>Item / Tool ID</th><th>Description</th><th className="text-right">Qty</th><th>Remarks</th></tr></thead>
-                <tbody>
-                  <tr><td>1</td><td className="mono">HT-012</td><td>Torque Screwdriver (HT-012)</td><td className="text-right">1</td><td>For calibration — returnable</td></tr>
-                </tbody>
-              </table>
-              <div className="print-footer" style={{ marginTop: 28, paddingTop: 10, borderTop: '1px solid #DCE6E9', display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#62757C' }}>
-                <span>{EOS_CONFIG.brandFull} · Locked Store Challan</span>
-                <span>Authorised Store Signatory · Portal 04</span>
-              </div>
-            </div>
+            <MaterialChallanTemplate
+              refNo={`BHLS-CHL-${snapshot.activeFy}-0001`}
+              date="18-12-2026"
+              vehicle="OD02ZT4455"
+              expectedBackBy="15-01-2027"
+              items={[
+                { description: 'Web sling 10T 6m', unit: 'NOS', qty: 4 },
+                { description: 'Hydraulic jack 50T - Sr. No. HJ-0091', unit: 'NOS', qty: 1 },
+                { description: 'Bow shackle 25T', unit: 'NOS', qty: 8 },
+                { description: 'Wire rope 20mm', unit: 'MTR', qty: 50.5 },
+              ]}
+              totalSummary="13 NOS + 50.5 MTR"
+              note="Note : the above material is for job work handling of heavy machines , equipment. Will be returned after completing work."
+            />
           </>
         )}
       </AppShell>
