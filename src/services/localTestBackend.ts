@@ -7,6 +7,7 @@
 import { EOS_CONFIG, getCurrentFinancialYear } from '../config/constants';
 import { APPROVED_NUMBERING_REGISTER, formatOfficialId } from '../config/numberingRegister';
 import { generateRequestId, generateSalt, hashPin, verifyPin } from './crypto';
+import { handleHrRequest } from '../portals/hr/hrTestStore';
 import type {
   ApiRequest,
   ApiResponse,
@@ -658,6 +659,23 @@ export async function handleLocalRequest<T = unknown>(req: ApiRequest): Promise<
       status: 'LOCKED',
       message: `Operation blocked by active emergency lock (${activeLock.target}): ${activeLock.reason}`,
     });
+  }
+
+  // --- PORTAL 02 · HR ACTIONS (audited & lock-protected) ---
+  if (req.action.startsWith('HR_')) {
+    const hrRes = handleHrRequest<T>(req.action, req.payload, user.loginId);
+    if (req.action !== 'HR_SNAPSHOT') {
+      appendAudit(db, safeActor, {
+        portal: '02',
+        action: req.action,
+        targetRef: hrRes.reference || String(req.payload.employeeId || 'HR'),
+        severity: req.action === 'HR_EMP_EXIT' ? 'HIGH' : 'LOW',
+        outcome: hrRes.ok ? 'SUCCESS' : 'FAILED',
+        summary: hrRes.message,
+      });
+      saveDb(db);
+    }
+    return respond(hrRes);
   }
 
   // --- ADMIN SNAPSHOT ---

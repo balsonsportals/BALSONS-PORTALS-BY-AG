@@ -1,14 +1,19 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginPage } from './components/layout/LoginPage';
+import type { PortalCode } from './types/eos';
 
 // Lazy code-split by portal (UI-Blueprint §11)
 const AdminPortal = lazy(() =>
   import('./portals/admin/AdminPortal').then((m) => ({ default: m.AdminPortal })),
 );
+const HrPortal = lazy(() =>
+  import('./portals/hr/HrPortal').then((m) => ({ default: m.HrPortal })),
+);
 
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
+  const [activePortal, setActivePortal] = useState<PortalCode>('00');
 
   if (loading) {
     return (
@@ -24,6 +29,22 @@ const AppContent: React.FC = () => {
     return <LoginPage />;
   }
 
+  const effectivePortal: PortalCode = user.portal === 'ALL' ? activePortal : user.portal;
+
+  const portalSwitcher =
+    user.portal === 'ALL' ? (
+      <select
+        className="select mono"
+        aria-label="Switch active portal"
+        style={{ height: 32, width: 'auto', fontSize: 12, padding: '0 8px' }}
+        value={effectivePortal}
+        onChange={(e) => setActivePortal(e.target.value as PortalCode)}
+      >
+        <option value="00">00 · Admin</option>
+        <option value="02">02 · HR</option>
+      </select>
+    ) : null;
+
   return (
     <Suspense
       fallback={
@@ -33,7 +54,11 @@ const AppContent: React.FC = () => {
         </div>
       }
     >
-      <AdminPortal />
+      {effectivePortal === '02' ? (
+        <HrPortal portalSwitcher={portalSwitcher} />
+      ) : (
+        <AdminPortal portalSwitcher={portalSwitcher} />
+      )}
     </Suspense>
   );
 };

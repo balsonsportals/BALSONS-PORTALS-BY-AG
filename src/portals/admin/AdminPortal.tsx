@@ -38,7 +38,7 @@ const PAGE_TITLES: Record<string, string> = {
   reports: 'Reports & Print Centre',
 };
 
-export const AdminPortal: React.FC = () => {
+export const AdminPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({ portalSwitcher }) => {
   const { user, setConnectivity, refreshSession } = useAuth();
   const [activePage, setActivePage] = useState('dashboard');
   const [snapshot, setSnapshot] = useState<AdminSnapshot | null>(null);
@@ -154,6 +154,7 @@ export const AdminPortal: React.FC = () => {
         notifications={snapshot.notifications}
         onMarkNotificationsRead={() => handleAction('NOTIFICATIONS_MARK_READ', {})}
         onSyncNow={loadSnapshot}
+        topBarExtra={portalSwitcher}
       >
         {activePage === 'dashboard' && (
           <AdminDashboard snapshot={snapshot} onNavigate={setActivePage} />

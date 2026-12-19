@@ -35,6 +35,7 @@ interface AppShellProps {
   notifications: NotificationItem[];
   onMarkNotificationsRead: () => void;
   onSyncNow?: () => void;
+  topBarExtra?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -48,6 +49,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   notifications,
   onMarkNotificationsRead,
   onSyncNow,
+  topBarExtra,
   children,
 }) => {
   const { user, connectivity, logout } = useAuth();
@@ -207,6 +209,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
 
           <div className="topbar-right">
+            {topBarExtra}
             <span className="env-pill">{EOS_CONFIG.environment} ENV</span>
             <span className="topbar-clock">{clock} IST</span>
             <ConnectivityPill state={connectivity} />
