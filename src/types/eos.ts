@@ -218,6 +218,7 @@ export interface NotificationItem {
 
 export interface ApiRequest<T = Record<string, unknown>> {
   requestId: string;
+  sessionId?: string | null;
   idempotencyKey?: string;
   action: string;
   portal: PortalCode;

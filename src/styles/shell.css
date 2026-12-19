@@ -398,7 +398,7 @@
       rgba(16, 45, 53, 0.42) 55%,
       rgba(16, 45, 53, 0.78) 100%
     ),
-    url('/assets/login-bg.png');
+    url('/assets/login-bg.jpg');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
