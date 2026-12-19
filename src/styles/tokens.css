@@ -1,0 +1,85 @@
+/* BALSONS EOS V2 — Design System Tokens (UI-Blueprint §§2, 7, 10, 19) */
+/* Light theme default. Dark theme deferred until light approval. */
+
+:root {
+  /* Official Brand Palette */
+  --balsons-teal: #0097B2;
+  --balsons-teal-dark: #007A90;
+  --balsons-teal-soft: #E6F5F8;
+  --balsons-red: #E64646;
+  --balsons-red-dark: #C43232;
+  --balsons-red-soft: #FDECEC;
+  --balsons-charcoal: #102D35;
+  --balsons-charcoal-light: #1C424D;
+
+  /* Surfaces & Borders */
+  --surface-main: #FFFFFF;
+  --surface-page: #F4F8F9;
+  --surface-subtle: #EDF3F5;
+  --border-default: #DCE6E9;
+  --border-strong: #C1D1D6;
+
+  /* Typography */
+  --font-sans: 'Inter', 'Segoe UI', Arial, sans-serif;
+  --text-primary: #102D35;
+  --text-secondary: #62757C;
+  --text-muted: #7F9198;
+  --text-inverse: #FFFFFF;
+
+  /* Status Colors (always paired with explicit text badges) */
+  --status-success: #18865B;
+  --status-success-bg: #E7F5EF;
+  --status-warning: #D58A18;
+  --status-warning-bg: #FDF4E4;
+  --status-danger: #E64646;
+  --status-danger-bg: #FDECEC;
+  --status-info: #3276B1;
+  --status-info-bg: #EAF2FA;
+  --status-neutral: #51666E;
+  --status-neutral-bg: #EDF2F4;
+
+  /* Layout Proportions */
+  --sidebar-width: 252px;
+  --sidebar-collapsed-width: 72px;
+  --topbar-height: 64px;
+  --page-padding: 24px;
+  --page-padding-dense: 16px;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii */
+  --radius-small: 6px;
+  --radius-medium: 10px;
+  --radius-large: 14px;
+  --radius-pill: 9999px;
+
+  /* Elevation (restrained industrial depth) */
+  --shadow-xs: 0 1px 2px rgba(16, 45, 53, 0.05);
+  --shadow-sm: 0 2px 6px rgba(16, 45, 53, 0.07);
+  --shadow-md: 0 8px 24px rgba(16, 45, 53, 0.12);
+  --shadow-drawer: -6px 0 28px rgba(16, 45, 53, 0.14);
+
+  /* Animation Durations (UI-Blueprint §10) */
+  --motion-fast: 120ms;
+  --motion-button: 140ms;
+  --motion-dropdown: 150ms;
+  --motion-modal: 180ms;
+  --motion-drawer: 200ms;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Z-Index Layers */
+  --z-sticky: 20;
+  --z-topbar: 30;
+  --z-sidebar: 40;
+  --z-backdrop: 50;
+  --z-drawer: 60;
+  --z-modal: 70;
+  --z-toast: 80;
+}

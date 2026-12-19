@@ -1,0 +1,75 @@
+/* Controlled Print Styles — UI-Blueprint §14 */
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    font-size: 11px;
+  }
+
+  .sidebar,
+  .topbar,
+  .no-print,
+  .toast-container,
+  .overlay-backdrop,
+  .drawer-backdrop {
+    display: none !important;
+  }
+
+  .app-main,
+  .app-main.sidebar-collapsed {
+    margin-left: 0 !important;
+  }
+
+  .workspace {
+    padding: 0 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .panel {
+    border: 1px solid #C1D1D6 !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+
+  .print-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid #102D35;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+
+  .print-header img {
+    height: 36px;
+    width: auto;
+  }
+
+  .print-footer {
+    margin-top: 18px;
+    padding-top: 8px;
+    border-top: 1px solid #DCE6E9;
+    font-size: 9.5px;
+    color: #62757C;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .table-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+}
