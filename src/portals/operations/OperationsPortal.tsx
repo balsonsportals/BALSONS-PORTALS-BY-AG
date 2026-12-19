@@ -192,25 +192,33 @@ export const OperationsPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = 
         )}
 
         {activePage === 'dpr' && (
-          <BalsonsDocShell
-            title="DAILY PROGRESS REPORT (DPR)"
-            subtitle={`Portal 06 · Operations · ${EOS_CONFIG.siteName} · FY ${fy}`}
-            stampText={`FY ${fy}`}
-            footerLeft={`BHLS-JUP-DPR-${fy}-0001`}
-            footerRight={`Date ${formatDateIN(new Date())}`}
-          >
-            <table className="bdoc-table">
-              <thead><tr><th>Area</th><th>Line / Sub-Area</th><th>WO Ref</th><th className="r">MP</th><th className="r">Plan %</th><th className="r">Actual %</th><th>Status</th></tr></thead>
-              <tbody>
-                {areas.map((a) => (
-                  <tr key={a.area}><td className="mono">{a.area}</td><td>{a.name}</td><td className="mono">{a.woRef}</td><td className="r">{a.manpower}</td><td className="r">{a.plannedPct}%</td><td className="r">{a.actualPct}%</td><td>{a.status}</td></tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="no-print" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}><Printer size={14} /> Print DPR (A4)</button>
+          <>
+            <div className="page-header no-print">
+              <div>
+                <h1>Daily Progress Report (DPR)</h1>
+                <p className="page-subtitle">Official BALSONS A4 letterhead report across all 6 distinct JTRWF areas.</p>
+              </div>
+              <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+                <Printer size={15} /> Print DPR (A4)
+              </button>
             </div>
-          </BalsonsDocShell>
+            <BalsonsDocShell
+              title="DAILY PROGRESS REPORT (DPR)"
+              subtitle={`Portal 06 · Operations · ${EOS_CONFIG.siteName} · FY ${fy}`}
+              stampText={`FY ${fy}`}
+              footerLeft={`BHLS-JUP-DPR-${fy}-0001`}
+              footerRight={`Date ${formatDateIN(new Date())}`}
+            >
+              <table className="bdoc-table">
+                <thead><tr><th>Area</th><th>Line / Sub-Area</th><th>WO Ref</th><th className="r">MP</th><th className="r">Plan %</th><th className="r">Actual %</th><th>Status</th></tr></thead>
+                <tbody>
+                  {areas.map((a) => (
+                    <tr key={a.area}><td className="mono">{a.area}</td><td>{a.name}</td><td className="mono">{a.woRef}</td><td className="r">{a.manpower}</td><td className="r">{a.plannedPct}%</td><td className="r">{a.actualPct}%</td><td>{a.status}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </BalsonsDocShell>
+          </>
         )}
       </AppShell>
 

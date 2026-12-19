@@ -84,6 +84,15 @@ function doPost(e) {
         case 'NOTIFICATIONS_MARK_READ':
           res = { ok: true, status: 'OK', message: 'Notifications marked read.' };
           break;
+        case 'PORTAL_READ':
+          res = portalReadTab_(portal, payload);
+          break;
+        case 'PORTAL_APPEND':
+          res = portalAppendRow_(portal, payload, auth.user);
+          break;
+        case 'PORTAL_UPDATE':
+          res = portalUpdateRow_(portal, payload, auth.user);
+          break;
         default:
           res = { ok: false, status: 'ERROR', message: 'Unsupported action in GAS yet: ' + action };
       }

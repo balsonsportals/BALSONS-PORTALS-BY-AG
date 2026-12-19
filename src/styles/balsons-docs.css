@@ -395,6 +395,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
   font-size: 9.3px;
   color: #62757C;
 }
