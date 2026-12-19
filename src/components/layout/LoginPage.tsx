@@ -113,7 +113,7 @@ export const LoginPage: React.FC = () => {
           </span>
         </div>
 
-        {!isRemoteGasMode && (
+        {!isRemoteGasMode && EOS_CONFIG.environment === 'TEST' && (
           <div className="login-test-hint">
             <strong>Isolated TEST Mode</strong> · Seeded Admin: <span className="mono">ADMIN</span> / PIN{' '}
             <span className="mono">123456</span> (stored as salted SHA-256 hash; never displayed inside app).

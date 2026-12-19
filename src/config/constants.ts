@@ -26,7 +26,7 @@ export const EOS_CONFIG = {
   syncTargetSeconds: 30,
   gateOfflineMaxMinutes: 15,
   gateOfflineMaxRecords: 50,
-  environment: 'TEST' as const,
+  environment: (((import.meta.env.VITE_EOS_ENV as string | undefined) || 'TEST').toUpperCase() === 'PROD' ? 'PROD' : 'TEST') as 'TEST' | 'PROD',
 };
 
 // Portal metadata (phase numbers determine build order; portal numbers stay fixed)
