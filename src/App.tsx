@@ -13,6 +13,9 @@ const GatePortal = lazy(() =>
 const HrPortal = lazy(() =>
   import('./portals/hr/HrPortal').then((m) => ({ default: m.HrPortal })),
 );
+const StorePortal = lazy(() =>
+  import('./portals/store/StorePortal').then((m) => ({ default: m.StorePortal })),
+);
 
 const AppContent: React.FC = () => {
   const { user, loading } = useAuth();
@@ -46,6 +49,7 @@ const AppContent: React.FC = () => {
         <option value="00">00 · Admin</option>
         <option value="01">01 · Gate</option>
         <option value="02">02 · HR</option>
+        <option value="04">04 · Store</option>
       </select>
     ) : null;
 
@@ -62,6 +66,8 @@ const AppContent: React.FC = () => {
         <GatePortal portalSwitcher={portalSwitcher} />
       ) : effectivePortal === '02' ? (
         <HrPortal portalSwitcher={portalSwitcher} />
+      ) : effectivePortal === '04' ? (
+        <StorePortal portalSwitcher={portalSwitcher} />
       ) : (
         <AdminPortal portalSwitcher={portalSwitcher} />
       )}

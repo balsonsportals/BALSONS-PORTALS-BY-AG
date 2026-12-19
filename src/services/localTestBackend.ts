@@ -9,6 +9,7 @@ import { APPROVED_NUMBERING_REGISTER, formatOfficialId } from '../config/numberi
 import { generateRequestId, generateSalt, hashPin, verifyPin } from './crypto';
 import { handleHrRequest } from '../portals/hr/hrTestStore';
 import { handleGateRequest } from '../portals/gate/gateTestStore';
+import { handleStoreRequest } from '../portals/store/storeTestStore';
 import type {
   ApiRequest,
   ApiResponse,
@@ -660,6 +661,23 @@ export async function handleLocalRequest<T = unknown>(req: ApiRequest): Promise<
       status: 'LOCKED',
       message: `Operation blocked by active emergency lock (${activeLock.target}): ${activeLock.reason}`,
     });
+  }
+
+  // --- PORTAL 04 · STORE & TOOLS ACTIONS (audited & lock-protected) ---
+  if (req.action.startsWith('STORE_')) {
+    const storeRes = handleStoreRequest<T>(req.action, req.payload, user.loginId);
+    if (req.action !== 'STORE_SNAPSHOT') {
+      appendAudit(db, safeActor, {
+        portal: '04',
+        action: req.action,
+        targetRef: storeRes.reference || String(req.payload.toolId || req.payload.itemId || 'STORE'),
+        severity: 'LOW',
+        outcome: storeRes.ok ? 'SUCCESS' : 'FAILED',
+        summary: storeRes.message,
+      });
+      saveDb(db);
+    }
+    return respond(storeRes);
   }
 
   // --- PORTAL 01 · GATE ENTRY ACTIONS (audited & lock-protected) ---
