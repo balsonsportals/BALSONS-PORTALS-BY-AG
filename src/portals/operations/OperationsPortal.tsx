@@ -3,7 +3,7 @@
 // Annual: DPR, MPD, EPD, WAL, SHO, BDR, DTM, MNT, OMR, WCR, PDR
 // Areas kept strictly distinct: WFL, AFL, MS-FFA, MS-FMG, MS-GAN, DS
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ClipboardList,
   Clock,
@@ -20,6 +20,7 @@ import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ToastContainer, type ToastItem } from '../../components/ui/Toast';
 import { BalsonsDocShell } from '../../components/print/BalsonsDocTemplates';
+import { callApi, isRemoteGasMode } from '../../services/apiClient';
 import { EOS_CONFIG, formatDateIN, getCurrentFinancialYear } from '../../config/constants';
 
 export type OpsAreaCode = 'WFL' | 'AFL' | 'MS-FFA' | 'MS-FMG' | 'MS-GAN' | 'DS';
@@ -63,13 +64,26 @@ export const OperationsPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = 
   const fy = getCurrentFinancialYear();
   const [activePage, setActivePage] = useState('dashboard');
   const [areas] = useState<AreaBoardRow[]>(INITIAL_AREAS);
-  const [downtimes, setDowntimes] = useState<DowntimeRow[]>([
-    { id: `BHLS-JUP-BDR-${fy}-0001`, type: 'BDR', area: 'MS-FMG', equipment: 'Gantry Hoist GH-02', hours: 2.0, reason: 'Hydraulic hose seepage — awaiting replacement seal from Store (04)', status: 'OPEN', date: new Date().toISOString().slice(0, 10) },
-    { id: `BHLS-JUP-MNT-${fy}-0001`, type: 'MNT', area: 'AFL', equipment: 'Hydraulic Jack HF-004', hours: 1.0, reason: 'Preventive seal check', status: 'RESOLVED', date: new Date().toISOString().slice(0, 10) },
-  ]);
+  const [downtimes, setDowntimes] = useState<DowntimeRow[]>(
+    isRemoteGasMode
+      ? []
+      : [
+          { id: `BHLS-JUP-BDR-${fy}-0001`, type: 'BDR', area: 'MS-FMG', equipment: 'Gantry Hoist GH-02', hours: 2.0, reason: 'Hydraulic hose seepage — awaiting replacement seal from Store (04)', status: 'OPEN', date: new Date().toISOString().slice(0, 10) },
+          { id: `BHLS-JUP-MNT-${fy}-0001`, type: 'MNT', area: 'AFL', equipment: 'Hydraulic Jack HF-004', hours: 1.0, reason: 'Preventive seal check', status: 'RESOLVED', date: new Date().toISOString().slice(0, 10) },
+        ],
+  );
   const [dtModalOpen, setDtModalOpen] = useState(false);
   const [dtForm, setDtForm] = useState({ type: 'BDR' as DowntimeRow['type'], area: 'WFL' as OpsAreaCode, equipment: '', hours: '1', reason: '' });
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  useEffect(() => {
+    if (!isRemoteGasMode) return;
+    callApi<Array<Record<string, unknown>>>('PORTAL_READ', '06', { tab: 'Downtime' }).then((res) => {
+      if (res.ok && Array.isArray(res.data)) {
+        setDowntimes(res.data.map((r) => ({ id: String(r.id || ''), type: (String(r.type || 'BDR') as DowntimeRow['type']), area: (String(r.area || 'WFL') as OpsAreaCode), equipment: String(r.equipment || ''), hours: Number(r.hours || 0), reason: String(r.reason || ''), status: ((String(r.status || 'OPEN') === 'RESOLVED' ? 'RESOLVED' : 'OPEN') as DowntimeRow['status']), date: String(r.date || '') })).reverse());
+      }
+    });
+  }, []);
 
   const pushToast = (message: string, type: ToastItem['type'] = 'success') => {
     const id = `${Date.now()}`;
@@ -110,7 +124,14 @@ export const OperationsPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = 
     {
       key: 'act', header: 'Action',
       render: (d) => d.status === 'OPEN' ? (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setDowntimes((prev) => prev.map((x) => x.id === d.id ? { ...x, status: 'RESOLVED' } : x)); pushToast(`${d.id} marked RESOLVED.`); }}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
+          if (isRemoteGasMode) {
+            const res = await callApi('PORTAL_UPDATE', '06', { tab: 'Downtime', idField: 'id', idValue: d.id, updates: { status: 'RESOLVED' } });
+            if (!res.ok) { pushToast(res.message, 'error'); return; }
+          }
+          setDowntimes((prev) => prev.map((x) => x.id === d.id ? { ...x, status: 'RESOLVED' } : x));
+          pushToast(`${d.id} marked RESOLVED.`);
+        }}>
           Resolve
         </button>
       ) : <span className="text-small text-muted">Closed</span>,
@@ -223,7 +244,23 @@ export const OperationsPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = 
       </AppShell>
 
       <Modal open={dtModalOpen} title="Log Breakdown / Downtime / Maintenance" onClose={() => setDtModalOpen(false)} footer={<><button type="button" className="btn btn-ghost" onClick={() => setDtModalOpen(false)}>Cancel</button><button type="submit" form="ops-dt-form" className="btn btn-primary">Save Log</button></>}>
-        <form id="ops-dt-form" className="form-grid" onSubmit={(e) => { e.preventDefault(); const id = `BHLS-JUP-${dtForm.type}-${fy}-${String(downtimes.length + 1).padStart(4, '0')}`; setDowntimes((p) => [{ id, type: dtForm.type, area: dtForm.area, equipment: dtForm.equipment, hours: Number(dtForm.hours) || 1, reason: dtForm.reason, status: 'OPEN', date: new Date().toISOString().slice(0, 10) }, ...p]); setDtModalOpen(false); pushToast(`Logged ${id}.`); }}>
+        <form id="ops-dt-form" className="form-grid" onSubmit={async (e) => {
+          e.preventDefault();
+          const date = new Date().toISOString().slice(0, 10);
+          let id = `BHLS-JUP-${dtForm.type}-${fy}-${String(downtimes.length + 1).padStart(4, '0')}`;
+          const row: DowntimeRow = { id, type: dtForm.type, area: dtForm.area, equipment: dtForm.equipment, hours: Number(dtForm.hours) || 1, reason: dtForm.reason, status: 'OPEN', date };
+          if (isRemoteGasMode) {
+            const alloc = await callApi<{ id: string }>('NUMBER_ALLOCATE', '06', { code: dtForm.type });
+            if (!alloc.ok || !alloc.reference) { pushToast(alloc.message, 'error'); return; }
+            row.id = alloc.reference;
+            id = alloc.reference;
+            const save = await callApi('PORTAL_APPEND', '06', { tab: 'Downtime', record: row });
+            if (!save.ok) { pushToast(save.message, 'error'); return; }
+          }
+          setDowntimes((p) => [row, ...p]);
+          setDtModalOpen(false);
+          pushToast(`Logged ${id}.`);
+        }}>
           <div className="form-field"><label className="form-label">Type</label><select className="select" value={dtForm.type} onChange={(e) => setDtForm({ ...dtForm, type: e.target.value as DowntimeRow['type'] })}><option value="BDR">BDR · Breakdown Report</option><option value="DTM">DTM · Downtime</option><option value="MNT">MNT · Maintenance Request</option></select></div>
           <div className="form-field"><label className="form-label">Area</label><select className="select" value={dtForm.area} onChange={(e) => setDtForm({ ...dtForm, area: e.target.value as OpsAreaCode })}>{areas.map((a) => <option key={a.area} value={a.area}>{a.area} · {a.name}</option>)}</select></div>
           <div className="form-field full"><label className="form-label">Equipment <span className="req">*</span></label><input className="input" value={dtForm.equipment} onChange={(e) => setDtForm({ ...dtForm, equipment: e.target.value })} required /></div>

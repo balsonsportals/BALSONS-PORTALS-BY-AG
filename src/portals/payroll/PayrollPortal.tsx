@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, FileText, LayoutDashboard, Plus, Printer, ShieldCheck, Wallet } from 'lucide-react';
 import { AppShell, type NavItem } from '../../components/layout/AppShell';
 import { KpiCard } from '../../components/ui/KpiCard';
@@ -7,6 +7,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ToastContainer, type ToastItem } from '../../components/ui/Toast';
 import { SalarySlipTemplate, WageSlipTemplate } from '../../components/print/BalsonsDocTemplates';
 import { useAuth } from '../../context/AuthContext';
+import { callApi, isRemoteGasMode } from '../../services/apiClient';
 import { amountInWordsINR } from '../../utils/amountInWords';
 import { formatDateIN, formatINR, getCurrentFinancialYear } from '../../config/constants';
 
@@ -27,12 +28,35 @@ export const PayrollPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({ 
   const [runStatus, setRunStatus] = useState<'PENDING_FINANCE' | 'APPROVED_LOCKED'>('PENDING_FINANCE');
   const [advModalOpen, setAdvModalOpen] = useState(false);
   const [advForm, setAdvForm] = useState({ empId: 'BHLS-EMP-0001', empName: 'Suresh Patil', purpose: '', amount: '1000' });
-  const [advances, setAdvances] = useState<AdvanceRow[]>([
-    { ref: `BHLS-ADV-${fy}-0003`, empId: 'BHLS-EMP-0001', empName: 'Suresh Patil', date: '05-08-2026', purpose: 'Medical', given: 5000, recovered: 3000 },
-    { ref: `BHLS-ADV-${fy}-0007`, empId: 'BHLS-EMP-0014', empName: 'Ramesh Nayak', date: '12-10-2026', purpose: 'Festival', given: 3000, recovered: 1000 },
-    { ref: `BHLS-ADV-${fy}-0011`, empId: 'BHLS-EMP-0014', empName: 'Ramesh Nayak', date: '03-11-2026', purpose: 'Travel to site', given: 2000, recovered: 1000 },
-  ]);
+  const [advances, setAdvances] = useState<AdvanceRow[]>(
+    isRemoteGasMode
+      ? []
+      : [
+          { ref: `BHLS-ADV-${fy}-0003`, empId: 'BHLS-EMP-0001', empName: 'Suresh Patil', date: '05-08-2026', purpose: 'Medical', given: 5000, recovered: 3000 },
+          { ref: `BHLS-ADV-${fy}-0007`, empId: 'BHLS-EMP-0014', empName: 'Ramesh Nayak', date: '12-10-2026', purpose: 'Festival', given: 3000, recovered: 1000 },
+          { ref: `BHLS-ADV-${fy}-0011`, empId: 'BHLS-EMP-0014', empName: 'Ramesh Nayak', date: '03-11-2026', purpose: 'Travel to site', given: 2000, recovered: 1000 },
+        ],
+  );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  useEffect(() => {
+    if (!isRemoteGasMode) return;
+    callApi<Array<Record<string, unknown>>>('PORTAL_READ', '03', { tab: 'Advances' }).then((res) => {
+      if (res.ok && Array.isArray(res.data)) {
+        setAdvances(
+          res.data.map((r) => ({
+            ref: String(r.advRef || ''),
+            empId: String(r.empId || ''),
+            empName: String(r.empId || ''),
+            date: String(r.date || ''),
+            purpose: String(r.purpose || ''),
+            given: Number(r.amountGiven || 0),
+            recovered: Number(r.recoveredTotal || 0),
+          })).reverse(),
+        );
+      }
+    });
+  }, []);
 
   const pushToast = (message: string, type: ToastItem['type'] = 'success') => {
     const id = `${Date.now()}`;
@@ -190,7 +214,25 @@ export const PayrollPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({ 
       </AppShell>
 
       <Modal open={advModalOpen} title="Issue Cash Advance Voucher (ADV)" onClose={() => setAdvModalOpen(false)} footer={<><button type="button" className="btn btn-ghost" onClick={() => setAdvModalOpen(false)}>Cancel</button><button type="submit" form="adv-form" className="btn btn-primary">Issue ADV</button></>}>
-        <form id="adv-form" className="form-grid" onSubmit={(e) => { e.preventDefault(); const ref = `BHLS-ADV-${fy}-${String(advances.length + 12).padStart(4, '0')}`; setAdvances((p) => [{ ref, empId: advForm.empId, empName: advForm.empName, date: formatDateIN(new Date()), purpose: advForm.purpose, given: Number(advForm.amount), recovered: 0 }, ...p]); setAdvModalOpen(false); pushToast(`Issued ${ref} (recorded separately from earnings).`); }}>
+        <form id="adv-form" className="form-grid" onSubmit={async (e) => {
+          e.preventDefault();
+          const amt = Number(advForm.amount);
+          const date = formatDateIN(new Date());
+          let ref = `BHLS-ADV-${fy}-${String(advances.length + 12).padStart(4, '0')}`;
+          if (isRemoteGasMode) {
+            const alloc = await callApi<{ id: string }>('NUMBER_ALLOCATE', '03', { code: 'ADV' });
+            if (!alloc.ok || !alloc.reference) { pushToast(alloc.message, 'error'); return; }
+            ref = alloc.reference;
+            const save = await callApi('PORTAL_APPEND', '03', {
+              tab: 'Advances',
+              record: { advRef: ref, empId: advForm.empId, date, purpose: advForm.purpose, amountGiven: amt, recoveredTotal: 0, balance: amt },
+            });
+            if (!save.ok) { pushToast(save.message, 'error'); return; }
+          }
+          setAdvances((p) => [{ ref, empId: advForm.empId, empName: advForm.empName, date, purpose: advForm.purpose, given: amt, recovered: 0 }, ...p]);
+          setAdvModalOpen(false);
+          pushToast(`Issued ${ref} (recorded separately from earnings).`);
+        }}>
           <div className="form-field"><label className="form-label">Employee ID</label><input className="input mono" value={advForm.empId} onChange={(e) => setAdvForm({ ...advForm, empId: e.target.value })} required /></div>
           <div className="form-field"><label className="form-label">Employee Name</label><input className="input" value={advForm.empName} onChange={(e) => setAdvForm({ ...advForm, empName: e.target.value })} required /></div>
           <div className="form-field"><label className="form-label">Amount (₹)</label><input type="number" min={100} className="input" value={advForm.amount} onChange={(e) => setAdvForm({ ...advForm, amount: e.target.value })} required /></div>

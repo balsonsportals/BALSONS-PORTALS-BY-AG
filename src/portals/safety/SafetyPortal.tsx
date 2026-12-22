@@ -3,7 +3,7 @@
 // JTRWF ALONE ISSUES PERMITS. BALSONS records external permit evidence ONLY (JPR).
 // ZERO permit issuance, approval, renewal, suspension, cancellation or closure controls exist.
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   ClipboardCheck,
@@ -20,6 +20,7 @@ import { Modal } from '../../components/ui/Modal';
 import { SeverityBadge, StatusBadge } from '../../components/ui/StatusBadge';
 import { ToastContainer, type ToastItem } from '../../components/ui/Toast';
 import { BalsonsDocShell } from '../../components/print/BalsonsDocTemplates';
+import { callApi, isRemoteGasMode } from '../../services/apiClient';
 import { EOS_CONFIG, formatDateIN, getCurrentFinancialYear } from '../../config/constants';
 import type { AlertSeverity } from '../../types/eos';
 
@@ -49,14 +50,46 @@ interface IncidentRow {
 export const SafetyPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({ portalSwitcher }) => {
   const fy = getCurrentFinancialYear();
   const [activePage, setActivePage] = useState('dashboard');
-  const [permits, setPermits] = useState<JtrwfPermitEntry[]>([
-    { jprId: `BHLS-JUP-JPR-${fy}-0001`, issuerPermitNo: 'JTRWF-PTW-8841', typeAsPrinted: 'Hot Work / Heavy Lift', area: 'WFL', workOrder: 'BHLS-JUP-WO-0011', validTill: '2026-12-25', jtrwfStatus: 'ACTIVE', copyAttached: true, lastVerified: '2026-12-19' },
-    { jprId: `BHLS-JUP-JPR-${fy}-0002`, issuerPermitNo: 'JTRWF-PTW-8850', typeAsPrinted: 'Height Work', area: 'MS-FFA', workOrder: 'BHLS-JUP-WO-0013', validTill: '2026-12-22', jtrwfStatus: 'ACTIVE', copyAttached: true, lastVerified: '2026-12-19' },
-    { jprId: `BHLS-JUP-JPR-${fy}-0003`, issuerPermitNo: 'JTRWF-PTW-8848', typeAsPrinted: 'Gantry Lift', area: 'MS-FMG', workOrder: 'BHLS-JUP-WO-0014', validTill: '2026-12-18', jtrwfStatus: 'EXPIRED', copyAttached: false, lastVerified: '2026-12-17' },
-  ]);
-  const [incidents, setIncidents] = useState<IncidentRow[]>([
-    { id: `BHLS-JUP-NMR-${fy}-0001`, type: 'NMR', severity: 'HIGH', area: 'WFL', summary: 'Loose tag-line observed during trial lift — lift halted immediately', owner: 'SAFETY', status: 'OPEN', date: '2026-12-18' },
-  ]);
+  const [permits, setPermits] = useState<JtrwfPermitEntry[]>(
+    isRemoteGasMode
+      ? []
+      : [
+          { jprId: `BHLS-JUP-JPR-${fy}-0001`, issuerPermitNo: 'JTRWF-PTW-8841', typeAsPrinted: 'Hot Work / Heavy Lift', area: 'WFL', workOrder: 'BHLS-JUP-WO-0011', validTill: '2026-12-25', jtrwfStatus: 'ACTIVE', copyAttached: true, lastVerified: '2026-12-19' },
+          { jprId: `BHLS-JUP-JPR-${fy}-0002`, issuerPermitNo: 'JTRWF-PTW-8850', typeAsPrinted: 'Height Work', area: 'MS-FFA', workOrder: 'BHLS-JUP-WO-0013', validTill: '2026-12-22', jtrwfStatus: 'ACTIVE', copyAttached: true, lastVerified: '2026-12-19' },
+          { jprId: `BHLS-JUP-JPR-${fy}-0003`, issuerPermitNo: 'JTRWF-PTW-8848', typeAsPrinted: 'Gantry Lift', area: 'MS-FMG', workOrder: 'BHLS-JUP-WO-0014', validTill: '2026-12-18', jtrwfStatus: 'EXPIRED', copyAttached: false, lastVerified: '2026-12-17' },
+        ],
+  );
+  const [incidents, setIncidents] = useState<IncidentRow[]>(
+    isRemoteGasMode
+      ? []
+      : [
+          { id: `BHLS-JUP-NMR-${fy}-0001`, type: 'NMR', severity: 'HIGH', area: 'WFL', summary: 'Loose tag-line observed during trial lift — lift halted immediately', owner: 'SAFETY', status: 'OPEN', date: '2026-12-18' },
+        ],
+  );
+
+  useEffect(() => {
+    if (!isRemoteGasMode) return;
+    callApi<Array<Record<string, unknown>>>('PORTAL_READ', '07', { tab: 'JTRWFPermitRegister' }).then((res) => {
+      if (res.ok && Array.isArray(res.data)) {
+        setPermits(res.data.map((p) => ({
+          jprId: String(p.jprId || ''), issuerPermitNo: String(p.issuerPermitNo || ''), typeAsPrinted: String(p.typeAsPrinted || ''),
+          area: String(p.area || ''), workOrder: String(p.workOrder || ''), validTill: String(p.validTill || ''),
+          jtrwfStatus: (String(p.jtrwfStatus || 'ACTIVE') as JtrwfPermitEntry['jtrwfStatus']),
+          copyAttached: p.copyAttached === true || String(p.copyAttached).toUpperCase() === 'TRUE',
+          lastVerified: String(p.lastVerified || ''),
+        })).reverse());
+      }
+    });
+    callApi<Array<Record<string, unknown>>>('PORTAL_READ', '07', { tab: 'Incidents' }).then((res) => {
+      if (res.ok && Array.isArray(res.data)) {
+        setIncidents(res.data.map((i) => ({
+          id: String(i.id || ''), type: (String(i.type || 'NMR') as IncidentRow['type']),
+          severity: (String(i.severity || 'MEDIUM') as AlertSeverity), area: String(i.area || ''),
+          summary: String(i.summary || ''), owner: String(i.owner || ''), status: ((String(i.status || 'OPEN') === 'CLOSED' ? 'CLOSED' : 'OPEN') as IncidentRow['status']), date: String(i.date || ''),
+        })).reverse());
+      }
+    });
+  }, []);
 
   const [jprModalOpen, setJprModalOpen] = useState(false);
   const [jprForm, setJprForm] = useState({ issuerPermitNo: '', typeAsPrinted: '', area: 'WFL', workOrder: 'BHLS-JUP-WO-0011', validTill: '2026-12-31', copyAttached: false });
@@ -102,7 +135,14 @@ export const SafetyPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({ p
     {
       key: 'act', header: 'Action',
       render: (i) => i.status === 'OPEN' ? (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setIncidents((p) => p.map((x) => x.id === i.id ? { ...x, status: 'CLOSED' } : x)); pushToast(`${i.id} closed.`); }}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={async () => {
+          if (isRemoteGasMode) {
+            const res = await callApi('PORTAL_UPDATE', '07', { tab: 'Incidents', idField: 'id', idValue: i.id, updates: { status: 'CLOSED' } });
+            if (!res.ok) { pushToast(res.message, 'error'); return; }
+          }
+          setIncidents((p) => p.map((x) => x.id === i.id ? { ...x, status: 'CLOSED' } : x));
+          pushToast(`${i.id} closed.`);
+        }}>
           Close
         </button>
       ) : <span className="text-small text-muted">Closed</span>,
@@ -208,7 +248,22 @@ export const SafetyPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({ p
       </AppShell>
 
       <Modal open={jprModalOpen} title="Log External JTRWF Permit Evidence (JPR)" onClose={() => setJprModalOpen(false)} footer={<><button type="button" className="btn btn-ghost" onClick={() => setJprModalOpen(false)}>Cancel</button><button type="submit" form="saf-jpr-form" className="btn btn-primary">Record Evidence</button></>}>
-        <form id="saf-jpr-form" className="form-grid" onSubmit={(e) => { e.preventDefault(); const jprId = `BHLS-JUP-JPR-${fy}-${String(permits.length + 1).padStart(4, '0')}`; setPermits((p) => [{ jprId, issuerPermitNo: jprForm.issuerPermitNo, typeAsPrinted: jprForm.typeAsPrinted, area: jprForm.area, workOrder: jprForm.workOrder, validTill: jprForm.validTill, jtrwfStatus: 'ACTIVE', copyAttached: jprForm.copyAttached, lastVerified: new Date().toISOString().slice(0, 10) }, ...p]); setJprModalOpen(false); pushToast(`Recorded external permit evidence ${jprId}.`); }}>
+        <form id="saf-jpr-form" className="form-grid" onSubmit={async (e) => {
+          e.preventDefault();
+          const lastVerified = new Date().toISOString().slice(0, 10);
+          let jprId = `BHLS-JUP-JPR-${fy}-${String(permits.length + 1).padStart(4, '0')}`;
+          const rec: JtrwfPermitEntry = { jprId, issuerPermitNo: jprForm.issuerPermitNo, typeAsPrinted: jprForm.typeAsPrinted, area: jprForm.area, workOrder: jprForm.workOrder, validTill: jprForm.validTill, jtrwfStatus: 'ACTIVE', copyAttached: jprForm.copyAttached, lastVerified };
+          if (isRemoteGasMode) {
+            const alloc = await callApi<{ id: string }>('NUMBER_ALLOCATE', '07', { code: 'JPR' });
+            if (!alloc.ok || !alloc.reference) { pushToast(alloc.message, 'error'); return; }
+            rec.jprId = alloc.reference; jprId = alloc.reference;
+            const save = await callApi('PORTAL_APPEND', '07', { tab: 'JTRWFPermitRegister', record: rec });
+            if (!save.ok) { pushToast(save.message, 'error'); return; }
+          }
+          setPermits((p) => [rec, ...p]);
+          setJprModalOpen(false);
+          pushToast(`Recorded external permit evidence ${jprId}.`);
+        }}>
           <div className="form-field full callout warning text-small">This records evidence received from JTRWF only. It does NOT issue or approve a permit.</div>
           <div className="form-field"><label className="form-label">Original JTRWF Permit No. <span className="req">*</span></label><input className="input mono" value={jprForm.issuerPermitNo} onChange={(e) => setJprForm({ ...jprForm, issuerPermitNo: e.target.value })} required /></div>
           <div className="form-field"><label className="form-label">Type (As Printed) <span className="req">*</span></label><input className="input" value={jprForm.typeAsPrinted} onChange={(e) => setJprForm({ ...jprForm, typeAsPrinted: e.target.value })} required /></div>
@@ -220,7 +275,22 @@ export const SafetyPortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({ p
       </Modal>
 
       <Modal open={incModalOpen} title="Log Safety Report (INC / NMR / OBS / CAPA)" onClose={() => setIncModalOpen(false)} footer={<><button type="button" className="btn btn-ghost" onClick={() => setIncModalOpen(false)}>Cancel</button><button type="submit" form="saf-inc-form" className="btn btn-primary">Submit Report</button></>}>
-        <form id="saf-inc-form" className="form-grid" onSubmit={(e) => { e.preventDefault(); const id = `BHLS-JUP-${incForm.type}-${fy}-${String(incidents.length + 1).padStart(4, '0')}`; setIncidents((p) => [{ id, type: incForm.type, severity: incForm.severity, area: incForm.area, summary: incForm.summary, owner: incForm.owner, status: 'OPEN', date: new Date().toISOString().slice(0, 10) }, ...p]); setIncModalOpen(false); pushToast(`Logged safety report ${id}.`); }}>
+        <form id="saf-inc-form" className="form-grid" onSubmit={async (e) => {
+          e.preventDefault();
+          const date = new Date().toISOString().slice(0, 10);
+          let id = `BHLS-JUP-${incForm.type}-${fy}-${String(incidents.length + 1).padStart(4, '0')}`;
+          const rec: IncidentRow = { id, type: incForm.type, severity: incForm.severity, area: incForm.area, summary: incForm.summary, owner: incForm.owner, status: 'OPEN', date };
+          if (isRemoteGasMode) {
+            const alloc = await callApi<{ id: string }>('NUMBER_ALLOCATE', '07', { code: incForm.type });
+            if (!alloc.ok || !alloc.reference) { pushToast(alloc.message, 'error'); return; }
+            rec.id = alloc.reference; id = alloc.reference;
+            const save = await callApi('PORTAL_APPEND', '07', { tab: 'Incidents', record: rec });
+            if (!save.ok) { pushToast(save.message, 'error'); return; }
+          }
+          setIncidents((p) => [rec, ...p]);
+          setIncModalOpen(false);
+          pushToast(`Logged safety report ${id}.`);
+        }}>
           <div className="form-field"><label className="form-label">Type</label><select className="select" value={incForm.type} onChange={(e) => setIncForm({ ...incForm, type: e.target.value as IncidentRow['type'] })}><option value="NMR">NMR · Near-Miss</option><option value="INC">INC · Incident</option><option value="OBS">OBS · Observation</option><option value="CAPA">CAPA · Corrective Action</option></select></div>
           <div className="form-field"><label className="form-label">Severity</label><select className="select" value={incForm.severity} onChange={(e) => setIncForm({ ...incForm, severity: e.target.value as AlertSeverity })}><option value="LOW">LOW</option><option value="MEDIUM">MEDIUM</option><option value="HIGH">HIGH</option><option value="CRITICAL">CRITICAL</option></select></div>
           <div className="form-field"><label className="form-label">Area</label><input className="input mono" value={incForm.area} onChange={(e) => setIncForm({ ...incForm, area: e.target.value })} /></div>

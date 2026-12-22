@@ -124,7 +124,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ snapshot, onNavi
           <KpiCard
             label="Unreconciled Routes"
             value={failedHandovers}
-            meta={`${12 - failedHandovers}/12 verified`}
+            meta={snapshot.handovers.length > 0 ? `${snapshot.handovers.length - failedHandovers}/${snapshot.handovers.length} verified` : 'Run reconciliation'}
             tone={failedHandovers > 0 ? 'alert' : 'success'}
             onClick={() => onNavigate('reconciliation')}
           />

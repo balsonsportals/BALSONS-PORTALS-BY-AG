@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Building2, FileCheck2, LayoutDashboard, Plus, Printer, ShoppingCart } from 'lucide-react';
 import { AppShell, type NavItem } from '../../components/layout/AppShell';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
@@ -7,6 +7,7 @@ import { Modal } from '../../components/ui/Modal';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { ToastContainer, type ToastItem } from '../../components/ui/Toast';
 import { PurchaseOrderTemplate, type PoLineItem } from '../../components/print/BalsonsDocTemplates';
+import { callApi, isRemoteGasMode } from '../../services/apiClient';
 import { amountInWordsINR } from '../../utils/amountInWords';
 import { formatDateIN, formatINR, getCurrentFinancialYear } from '../../config/constants';
 
@@ -76,6 +77,26 @@ export const PurchasePortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({
   const [venModalOpen, setVenModalOpen] = useState(false);
   const [venForm, setVenForm] = useState({ name: '', address: '', gstin: '', category: 'General' });
 
+  useEffect(() => {
+    if (!isRemoteGasMode) return;
+    callApi<Array<Record<string, unknown>>>('PORTAL_READ', '05', { tab: 'Vendors' }).then((res) => {
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        setVendors(res.data.map((r) => ({ id: String(r.id || ''), name: String(r.name || ''), address: String(r.address || ''), gstin: String(r.gstin || ''), category: String(r.category || ''), rating: String(r.rating || 'B') })));
+      }
+    });
+    callApi<Array<Record<string, unknown>>>('PORTAL_READ', '05', { tab: 'Orders' }).then((res) => {
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        const mapped = res.data.map((r) => {
+          let items: PoLineItem[] = [];
+          try { if (r.itemsJson) items = JSON.parse(String(r.itemsJson)) as PoLineItem[]; } catch { /* ignore */ }
+          return { poNo: String(r.poNo || ''), poDate: String(r.poDate || ''), revision: Number(r.revision || 0), deliverBy: String(r.deliverBy || ''), vendorId: String(r.vendorId || ''), items, status: (String(r.status || 'DRAFT') === 'APPROVED' ? 'APPROVED' : 'DRAFT') as PoRecord['status'] };
+        }).reverse();
+        setPos(mapped);
+        setSelectedPoNo(mapped[0].poNo);
+      }
+    });
+  }, []);
+
   const pushToast = (message: string, type: ToastItem['type'] = 'success') => {
     const id = `${Date.now()}`;
     setToasts((p) => [...p.slice(-2), { id, message, type }]);
@@ -108,7 +129,14 @@ export const PurchasePortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({
         <div style={{ display: 'flex', gap: 6 }}>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setSelectedPoNo(p.poNo); setActivePage('po-template'); }}>View / Print</button>
           {p.status === 'DRAFT' && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => { setPos((prev) => prev.map((x) => x.poNo === p.poNo ? { ...x, status: 'APPROVED' } : x)); pushToast(`${p.poNo} approved & ready for Store GRN.`); }}>Approve</button>
+            <button type="button" className="btn btn-primary btn-sm" onClick={async () => {
+              if (isRemoteGasMode) {
+                const res = await callApi('PORTAL_UPDATE', '05', { tab: 'Orders', idField: 'poNo', idValue: p.poNo, updates: { status: 'APPROVED' } });
+                if (!res.ok) { pushToast(res.message, 'error'); return; }
+              }
+              setPos((prev) => prev.map((x) => x.poNo === p.poNo ? { ...x, status: 'APPROVED' } : x));
+              pushToast(`${p.poNo} approved & ready for Store GRN.`);
+            }}>Approve</button>
           )}
         </div>
       ),
@@ -213,7 +241,30 @@ export const PurchasePortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({
       </AppShell>
 
       <Modal open={poModalOpen} title="Create Live Purchase Order (PO)" onClose={() => setPoModalOpen(false)} footer={<><button type="button" className="btn btn-ghost" onClick={() => setPoModalOpen(false)}>Cancel</button><button type="submit" form="po-form" className="btn btn-primary">Create &amp; Preview PO</button></>}>
-        <form id="po-form" className="form-grid" onSubmit={(e) => { e.preventDefault(); const poNo = `BHLS-PO-${fy}-${String(pos.length + 1).padStart(4, '0')}`; const newPo: PoRecord = { poNo, poDate: formatDateIN(new Date()), revision: 0, deliverBy: formatDateIN(poForm.deliverBy), vendorId: poForm.vendorId, items: [{ sr: 1, description: poForm.desc, unit: poForm.unit, qty: Number(poForm.qty), rate: Number(poForm.rate), gstPct: Number(poForm.gstPct) }], status: 'DRAFT' }; setPos((p) => [newPo, ...p]); setSelectedPoNo(poNo); setPoModalOpen(false); setActivePage('po-template'); pushToast(`Created ${poNo} (DRAFT).`); }}>
+        <form id="po-form" className="form-grid" onSubmit={async (e) => {
+          e.preventDefault();
+          let poNo = `BHLS-PO-${fy}-${String(pos.length + 1).padStart(4, '0')}`;
+          const poDate = formatDateIN(new Date());
+          const deliverBy = formatDateIN(poForm.deliverBy);
+          const items: PoLineItem[] = [{ sr: 1, description: poForm.desc, unit: poForm.unit, qty: Number(poForm.qty), rate: Number(poForm.rate), gstPct: Number(poForm.gstPct) }];
+          if (isRemoteGasMode) {
+            const alloc = await callApi<{ id: string }>('NUMBER_ALLOCATE', '05', { code: 'PO' });
+            if (!alloc.ok || !alloc.reference) { pushToast(alloc.message, 'error'); return; }
+            poNo = alloc.reference;
+            const grandTotal = items[0].qty * items[0].rate * (1 + items[0].gstPct / 100);
+            const save = await callApi('PORTAL_APPEND', '05', {
+              tab: 'Orders',
+              record: { poNo, poDate, revision: 0, deliverBy, vendorId: poForm.vendorId, itemsJson: JSON.stringify(items), grandTotal, status: 'DRAFT', approvedBy: '' },
+            });
+            if (!save.ok) { pushToast(save.message, 'error'); return; }
+          }
+          const newPo: PoRecord = { poNo, poDate, revision: 0, deliverBy, vendorId: poForm.vendorId, items, status: 'DRAFT' };
+          setPos((p) => [newPo, ...p]);
+          setSelectedPoNo(poNo);
+          setPoModalOpen(false);
+          setActivePage('po-template');
+          pushToast(`Created ${poNo} (DRAFT).`);
+        }}>
           <div className="form-field full"><label className="form-label">Vendor</label><select className="select" value={poForm.vendorId} onChange={(e) => setPoForm({ ...poForm, vendorId: e.target.value })}>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></div>
           <div className="form-field full"><label className="form-label">Item Description <span className="req">*</span></label><input className="input" value={poForm.desc} onChange={(e) => setPoForm({ ...poForm, desc: e.target.value })} required /></div>
           <div className="form-field"><label className="form-label">Unit</label><input className="input" value={poForm.unit} onChange={(e) => setPoForm({ ...poForm, unit: e.target.value })} /></div>
@@ -225,7 +276,20 @@ export const PurchasePortal: React.FC<{ portalSwitcher?: React.ReactNode }> = ({
       </Modal>
 
       <Modal open={venModalOpen} title="Add Vendor (VEN)" onClose={() => setVenModalOpen(false)} footer={<><button type="button" className="btn btn-ghost" onClick={() => setVenModalOpen(false)}>Cancel</button><button type="submit" form="ven-form" className="btn btn-primary">Save Vendor</button></>}>
-        <form id="ven-form" className="form-grid" onSubmit={(e) => { e.preventDefault(); const id = `BHLS-JUP-VEN-${String(vendors.length + 1).padStart(4, '0')}`; setVendors((p) => [{ id, ...venForm, rating: 'B' }, ...p]); setVenModalOpen(false); pushToast(`Added vendor ${id}.`); }}>
+        <form id="ven-form" className="form-grid" onSubmit={async (e) => {
+          e.preventDefault();
+          let id = `BHLS-JUP-VEN-${String(vendors.length + 1).padStart(4, '0')}`;
+          if (isRemoteGasMode) {
+            const alloc = await callApi<{ id: string }>('NUMBER_ALLOCATE', '05', { code: 'VEN' });
+            if (!alloc.ok || !alloc.reference) { pushToast(alloc.message, 'error'); return; }
+            id = alloc.reference;
+            const save = await callApi('PORTAL_APPEND', '05', { tab: 'Vendors', record: { id, ...venForm, rating: 'B' } });
+            if (!save.ok) { pushToast(save.message, 'error'); return; }
+          }
+          setVendors((p) => [{ id, ...venForm, rating: 'B' }, ...p]);
+          setVenModalOpen(false);
+          pushToast(`Added vendor ${id}.`);
+        }}>
           <div className="form-field full"><label className="form-label">Vendor Name <span className="req">*</span></label><input className="input" value={venForm.name} onChange={(e) => setVenForm({ ...venForm, name: e.target.value })} required /></div>
           <div className="form-field full"><label className="form-label">Address <span className="req">*</span></label><input className="input" value={venForm.address} onChange={(e) => setVenForm({ ...venForm, address: e.target.value })} required /></div>
           <div className="form-field"><label className="form-label">GSTIN <span className="req">*</span></label><input className="input mono" value={venForm.gstin} onChange={(e) => setVenForm({ ...venForm, gstin: e.target.value })} required /></div>
