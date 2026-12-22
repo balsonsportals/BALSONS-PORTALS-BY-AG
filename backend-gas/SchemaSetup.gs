@@ -14,6 +14,57 @@ function initSheetTabs_(portalCode, schemas) {
   });
 }
 
+function seedPortal00Defaults_() {
+  var ss = getSpreadsheet_('00');
+
+  // Seed initial Central Admin ONLY if Users tab has header row only
+  var usersSheet = ss.getSheetByName('Users');
+  if (usersSheet && usersSheet.getLastRow() === 1) {
+    var props = PropertiesService.getScriptProperties();
+    var initialPin = String(props.getProperty('INITIAL_ADMIN_PIN') || '').trim();
+    if (!/^\d{6}$/.test(initialPin)) {
+      throw new Error('Set a 6-digit INITIAL_ADMIN_PIN in Script Properties before seeding ADMIN.');
+    }
+    var salt = Utilities.getUuid().replace(/-/g, '').slice(0, 32);
+    var hash = hashPin_(initialPin, salt);
+    usersSheet.appendRow([
+      EOS_CFG.ADMIN_INTERNAL_ID,
+      EOS_CFG.ADMIN_LOGIN_ID,
+      'Central Administrator',
+      EOS_CFG.ADMIN_EMAIL,
+      'CENTRAL_ADMIN',
+      'ALL',
+      'ACTIVE',
+      hash,
+      salt,
+      0,
+      '',
+      1,
+      nowIso_()
+    ]);
+  }
+
+  // Seed starter Sequences for Portal 00 ONLY if Sequences tab has header row only
+  var seqSheet = ss.getSheetByName('Sequences');
+  if (seqSheet && seqSheet.getLastRow() === 1) {
+    var fy = getCurrentFy_();
+    var starter = [
+      ['00', 'USR', 'PERMANENT', '', 1, EOS_CFG.ADMIN_INTERNAL_ID],
+      ['00', 'DEP', 'PERMANENT', '', 0, ''],
+      ['00', 'DES', 'PERMANENT', '', 0, ''],
+      ['00', 'AREA', 'PERMANENT', '', 0, ''],
+      ['00', 'APR', 'ANNUAL', fy, 0, ''],
+      ['00', 'CIR', 'ANNUAL', fy, 0, ''],
+      ['00', 'SCR', 'ANNUAL', fy, 0, ''],
+      ['00', 'EXC', 'ANNUAL', fy, 0, ''],
+      ['00', 'REC', 'ANNUAL', fy, 0, '']
+    ];
+    starter.forEach(function (row) {
+      seqSheet.appendRow(row.concat([nowIso_()]));
+    });
+  }
+}
+
 function setupPortal00Workspace() {
   initSheetTabs_('00', {
     Users: ['id', 'loginId', 'fullName', 'email', 'role', 'portal', 'status', 'pinHash', 'pinSalt', 'failedAttempts', 'lockedUntil', 'version', 'updatedAt'],
@@ -27,6 +78,7 @@ function setupPortal00Workspace() {
     Backups: ['backupId', 'createdAt', 'createdBy', 'status', 'note'],
     Releases: ['releaseId', 'version', 'environment', 'deployedAt', 'approvedBy']
   });
+  seedPortal00Defaults_();
 }
 
 function setupAllPortalsWorkspaces() {
@@ -98,5 +150,5 @@ function setupAllPortalsWorkspaces() {
     Certificates: ['id', 'equipmentId', 'certNo', 'validTill', 'status']
   });
 
-  Logger.log('All 8 portal TEST workspaces (00-07) initialized cleanly.');
+  Logger.log('All 8 portal workspaces (00-07) initialized cleanly.');
 }
